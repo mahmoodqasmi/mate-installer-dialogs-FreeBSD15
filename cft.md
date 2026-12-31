@@ -23,7 +23,7 @@ configuring and using FreeBSD.**
 
 ### Testing on an installed system
 
-Just run the same commands as outlined above for Lice CD/DVD testing...
+Just run the same commands as outlined above for Live CD/DVD testing...
 
 ### Testing warning
 
