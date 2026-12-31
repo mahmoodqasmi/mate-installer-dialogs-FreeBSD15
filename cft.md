@@ -23,12 +23,7 @@ configuring and using FreeBSD.**
 
 ### Testing on an installed system
 
-Just run the following commands:
-```
-# fetch https://github.com/mahmoodqasmi/mate-installer-dialogs-FreeBSD15/raw/refs/heads/main/desktop
-# chmod +x desktop
-# ./desktop
-```
+Just run the following commands as outlined above...
 
 ### Testing warning
 
