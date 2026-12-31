@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Mahmood Shakir Qasmi
-### SPDX-License-Identifier: BSD-2-Clause
-
-### MATE Desktop and LightDM installer for FreeBSD.
+##### SPDX-License-Identifier: BSD-2-Clause
+##### Based on the KDE Installer Dialogs script by Alfonso S. Siciliano 
+##### MATE Desktop and LightDM installer for FreeBSD.
 
 Important
 ---------
