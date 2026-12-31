@@ -6,7 +6,6 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # Based on KDE Installer Dialogs developed by Alfonso Sabato Siciliano
-# under sponsorship from the FreeBSD Foundation.
 #
 # Re-runnable system configuration installer.
 # Creates an immutable pre_MIL_backup baseline and a new backup
