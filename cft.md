@@ -16,16 +16,16 @@ configuring and using FreeBSD.**
 2. On the final screen, select “LIVE CD”.
 3. Run the following commands:
 ```
-# fetch https://gitlab.com/alfix/kde-installer-dialogs/-/raw/main/desktop
+# fetch https://github.com/mahmoodqasmi/mate-installer-dialogs-FreeBSD15/raw/refs/heads/main/desktop
 # chmod +x desktop
 # ./desktop
 ```
 
 ### Testing on an installed system
 
-Run the following commands:
+Just run the following commands:
 ```
-# fetch https://gitlab.com/alfix/kde-installer-dialogs/-/raw/main/desktop
+# fetch https://github.com/mahmoodqasmi/mate-installer-dialogs-FreeBSD15/raw/refs/heads/main/desktop
 # chmod +x desktop
 # ./desktop
 ```
