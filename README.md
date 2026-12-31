@@ -1,26 +1,21 @@
-# FreeBSD KDE Installer Dialogs
-
-Copyright (C) 2025 - 2026 The [The FreeBSD Foundation](https://freebsdfoundation.org/).
+# Copyright (c) 2026 Mahmood Shakir Qasmi
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# MATE Desktop and LightDM installer for FreeBSD.
 
 Important
 ---------
 
-This project is currently being rewritten.
-Please contact me before using or testing it, opening an issue, or submitting a merge request.
+This script is currently a work in progress. Please contact me before using or testing it, opening an issue, or submitting a merge request.
 Thank you!
+
+It is an adaptation of the KDE Installer Dialogs by Alfonso S. Siciliano.
 
 Introduction
 ------------
 
-This is a WIP script to install KDE Plasma via bsdinstall:
-<https://github.com/FreeBSDFoundation/proj-laptop/issues/25>,
-for The FreeBSD Foundation's Laptop Support and Usability Project
-<https://github.com/FreeBSDFoundation/proj-laptop>.
+This is a WIP script to install MATE Desktop after installing FreeBSD - currently being tested for FreeBSD 15.x
 
-The main repository for this project is on
-[gitlab/kde-installer-dialogs](https://gitlab.com/alfix/kde-installer-dialogs).
-A temporary [GitHub mirror](https://github.com/alfonsosiciliano/kde-installer-dialogs)
-is also available to make it easier for participants in the Call for Testing who do not have a GitLab account.
 
 Call for testing
 ----------------
@@ -33,20 +28,20 @@ Screenshots
 
 **Start**
 
-![Question in a dialog to start installation](screenshots/1_img.png)
+WIP ![Question in a dialog to start installation](screenshots/1_img.png)
 
 **GPU menu**
 
-![Menu to choose gpu driver to install](screenshots/2_img.png)
+WIP ![Menu to choose gpu driver to install](screenshots/2_img.png)
 
 **Display manager**
 
-![Menu ti select display manager](screenshots/3_img.png)
+WIP ![Menu ti select display manager](screenshots/3_img.png)
 
 **Enable users**
 
-![Checklist to add users to video group](screenshots/4_img.png)
+WIP ![Checklist to add users to video group](screenshots/4_img.png)
 
 **Final message**
 
-![Success message with list of enabled users](screenshots/5_img.png)
+WIP ![Success message with list of enabled users](screenshots/5_img.png)
