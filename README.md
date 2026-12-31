@@ -9,8 +9,6 @@ Important
 Please contact me before using or testing it, opening an issue, or submitting a merge request.
 Thank you!
 
-It is an adaptation of the KDE Installer Dialogs by Alfonso S. Siciliano.
-
 Introduction
 ------------
 
