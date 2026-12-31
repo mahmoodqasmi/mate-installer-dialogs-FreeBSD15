@@ -1,0 +1,498 @@
+
+#!/bin/sh
+#
+# Copyright (c) 2026 Mahmood Shakir Qasmi
+# FreeBSD MATE + LightDM installer
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# Based on KDE Installer Dialogs developed by Alfonso Sabato Siciliano
+# under sponsorship from the FreeBSD Foundation.
+#
+# Re-runnable system configuration installer.
+# Creates an immutable pre_MIL_backup baseline and a new backup
+# archive for every run before changing system configuration.
+#
+# This script does not remove other desktop environments, guess GPU
+# drivers, or overwrite personal desktop configuration.
+
+set -eu
+
+PROGRAM_NAME="MATE Installer"
+BACKUP_ROOT="/var/backups/mate-installer"
+BASELINE_DIR="${BACKUP_ROOT}/pre_MIL_backup"
+RUNS_DIR="${BACKUP_ROOT}/runs"
+
+PACKAGES="
+mate
+xorg
+lightdm
+lightdm-gtk-greeter
+"
+
+CONFIG_PATHS="
+etc/rc.conf
+etc/fstab
+etc/group
+etc/master.passwd
+boot/loader.conf
+etc/sysctl.conf
+usr/local/etc/X11
+usr/local/etc/lightdm
+usr/local/etc/pipewire
+usr/local/etc/pulse
+"
+
+# ------------------------------------------------------------
+# General functions
+# ------------------------------------------------------------
+
+info()
+{
+    echo "[INFO] $*"
+}
+
+warn()
+{
+    echo "[WARN] $*" >&2
+}
+
+die()
+{
+    echo "[ERROR] $*" >&2
+    exit 1
+}
+
+pause()
+{
+    printf '\nPress Enter to continue... '
+    read answer
+}
+
+confirm()
+{
+    printf '%s [y/N] ' "$1"
+    read answer
+    case "$answer" in
+        y|Y|yes|YES) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# ------------------------------------------------------------
+# Preflight checks
+# ------------------------------------------------------------
+
+preflight()
+{
+    [ "$(id -u)" -eq 0 ] || die "Run this installer as root."
+
+    [ "$(uname -s)" = "FreeBSD" ] ||
+        die "This installer is intended for FreeBSD."
+
+    command -v pkg >/dev/null 2>&1 ||
+        die "pkg was not found."
+
+    command -v sysrc >/dev/null 2>&1 ||
+        die "sysrc was not found."
+
+    command -v tar >/dev/null 2>&1 ||
+        die "tar was not found."
+
+    command -v sha256 >/dev/null 2>&1 ||
+        die "sha256 was not found."
+
+    info "FreeBSD version: $(freebsd-version)"
+    info "Architecture: $(uname -m)"
+    info "Hostname: $(hostname)"
+}
+
+# ------------------------------------------------------------
+# System inspection
+# ------------------------------------------------------------
+
+inspect_system()
+{
+    echo
+    echo "=================================================="
+    echo " SYSTEM INSPECTION"
+    echo "=================================================="
+
+    echo
+    echo "--- Graphics hardware ---"
+
+    if command -v pciconf >/dev/null 2>&1; then
+        pciconf -lv | grep -B 3 -A 4 -Ei \
+            'display|vga|3d controller' || true
+    else
+        warn "pciconf is unavailable."
+    fi
+
+    echo
+    echo "--- Installed desktop packages ---"
+
+    for package in mate mate-base kde plasma6-plasma xfce gnome; do
+        if pkg info -e "$package" >/dev/null 2>&1; then
+            echo "Installed: $package"
+        fi
+    done
+
+    echo
+    echo "--- Installed display managers ---"
+
+    for package in lightdm sddm ly gdm; do
+        if pkg info -e "$package" >/dev/null 2>&1; then
+            echo "Installed: $package"
+        fi
+    done
+
+    echo
+    echo "--- Relevant service settings ---"
+
+    for setting in dbus_enable lightdm_enable sddm_enable ly_enable gdm_enable; do
+        value=$(sysrc -n "$setting" 2>/dev/null || true)
+        [ -n "$value" ] || value="not set"
+        echo "$setting: $value"
+    done
+
+    echo
+    echo "--- Audio packages ---"
+
+    for package in pipewire wireplumber pulseaudio; do
+        if pkg info -e "$package" >/dev/null 2>&1; then
+            echo "Installed: $package"
+        else
+            echo "Not installed: $package"
+        fi
+    done
+
+    echo
+    echo "--- Existing configuration files ---"
+
+    for path in \
+        /etc/rc.conf \
+        /etc/fstab \
+        /boot/loader.conf \
+        /etc/sysctl.conf \
+        /usr/local/etc/X11 \
+        /usr/local/etc/lightdm \
+        /usr/local/etc/pipewire \
+        /usr/local/etc/pulse
+    do
+        if [ -e "$path" ] || [ -L "$path" ]; then
+            echo "Present: $path"
+        else
+            echo "Absent:  $path"
+        fi
+    done
+
+    echo
+    echo "--- Existing /proc mount ---"
+
+    if mount | grep -q ' on /proc '; then
+        echo "/proc is currently mounted."
+    else
+        echo "/proc is not currently mounted."
+    fi
+
+    echo
+    echo "--- Regular user accounts ---"
+
+    awk -F: '
+        $3 >= 1000 && $3 < 65534 &&
+        $7 !~ /(nologin|false)$/ {
+            print $1 " (UID " $3 ", home " $6 ")"
+        }
+    ' /etc/passwd
+}
+
+# ------------------------------------------------------------
+# Backup handling
+# ------------------------------------------------------------
+
+make_archive()
+{
+    archive="$1"
+
+    shift
+
+    set --
+
+    for path in $CONFIG_PATHS; do
+        if [ -e "/$path" ] || [ -L "/$path" ]; then
+            set -- "$@" "$path"
+        fi
+    done
+
+    [ "$#" -gt 0 ] || die "No configuration paths were found."
+
+    (
+        cd /
+        tar -cpf "$archive" "$@"
+    ) || die "Could not create backup archive: $archive"
+}
+
+create_backups()
+{
+    info "Preparing backup directories."
+
+    mkdir -p "$BACKUP_ROOT" "$RUNS_DIR"
+
+    RUN_ID="$(date '+%Y%m%d-%H%M%S')"
+    RUN_DIR="${RUNS_DIR}/${RUN_ID}"
+
+    if [ -e "$RUN_DIR" ]; then
+        RUN_ID="${RUN_ID}-$$"
+        RUN_DIR="${RUNS_DIR}/${RUN_ID}"
+    fi
+
+    mkdir -p "$RUN_DIR"
+
+    info "Creating this run's configuration backup."
+
+    make_archive "${RUN_DIR}/config.tar"
+
+    if [ ! -d "$BASELINE_DIR" ]; then
+        info "Creating original pre_MIL_backup baseline."
+
+        mkdir -p "$BASELINE_DIR"
+
+        make_archive "${BASELINE_DIR}/config.tar"
+
+        date > "${BASELINE_DIR}/created"
+        uname -a > "${BASELINE_DIR}/system"
+    else
+        if [ ! -f "${BASELINE_DIR}/config.tar" ]; then
+            die "The baseline directory exists but its archive is missing. Refusing to overwrite it."
+        fi
+
+        info "Original pre_MIL_backup already exists; leaving it untouched."
+    fi
+
+    date > "${RUN_DIR}/created"
+    uname -a > "${RUN_DIR}/system"
+
+    {
+        echo "Installer: ${PROGRAM_NAME}"
+        echo "Run ID: ${RUN_ID}"
+        echo "FreeBSD: $(freebsd-version)"
+        echo "Architecture: $(uname -m)"
+        echo
+        echo "Configuration paths included:"
+        for path in $CONFIG_PATHS; do
+            if [ -e "/$path" ] || [ -L "/$path" ]; then
+                echo "/$path"
+            fi
+        done
+    } > "${RUN_DIR}/manifest"
+
+    info "Backups created successfully."
+    info "Original baseline: ${BASELINE_DIR}/config.tar"
+    info "This run: ${RUN_DIR}/config.tar"
+}
+
+# ------------------------------------------------------------
+# User configuration
+# ------------------------------------------------------------
+
+configure_users()
+{
+    echo
+    echo "=================================================="
+    echo " USER CONFIGURATION"
+    echo "=================================================="
+
+    if ! pw groupshow video >/dev/null 2>&1; then
+        warn "The video group does not exist. No user group changes will be made."
+        return
+    fi
+
+    awk -F: '
+        $3 >= 1000 && $3 < 65534 &&
+        $7 !~ /(nologin|false)$/ {
+            print $1
+        }
+    ' /etc/passwd |
+    while IFS= read -r username; do
+        [ -n "$username" ] || continue
+
+        printf '\nAdd %s to the video group? [y/N] ' "$username"
+        read answer
+
+        case "$answer" in
+            y|Y|yes|YES)
+                if id -Gn "$username" | tr ' ' '\n' | grep -qx video; then
+                    info "$username is already in the video group."
+                else
+                    pw groupmod video -m "$username" ||
+                        die "Could not add $username to the video group."
+
+                    info "Added $username to the video group."
+                fi
+                ;;
+            *)
+                info "Leaving $username unchanged."
+                ;;
+        esac
+    done
+}
+
+# ------------------------------------------------------------
+# MATE configuration
+# ------------------------------------------------------------
+
+configure_procfs()
+{
+    if grep -Eq '^[[:space:]]*proc[[:space:]]+/proc[[:space:]]+procfs([[:space:]]|$)' /etc/fstab; then
+        info "/proc already has an fstab entry."
+    else
+        info "Adding the MATE-required /proc entry to /etc/fstab."
+
+        printf '%s\n' \
+            'proc    /proc    procfs    rw    0    0' \
+            >> /etc/fstab
+    fi
+
+    if ! mount | grep -q ' on /proc '; then
+        mount -t procfs proc /proc ||
+            warn "Could not mount /proc now. It may mount at next boot."
+    fi
+}
+
+configure_services()
+{
+    info "Enabling D-Bus."
+    sysrc dbus_enable="YES"
+
+    info "Enabling LightDM."
+    sysrc lightdm_enable="YES"
+}
+
+# ------------------------------------------------------------
+# Package installation
+# ------------------------------------------------------------
+
+install_packages()
+{
+    echo
+    echo "=================================================="
+    echo " PACKAGE INSTALLATION"
+    echo "=================================================="
+
+    # LightDM and SDDM are conflicting display-manager packages.
+    if pkg info -e sddm >/dev/null 2>&1; then
+        die "SDDM is installed. Review the existing display-manager setup and remove or replace SDDM deliberately before installing LightDM."
+    fi
+
+    info "Installing MATE, Xorg, LightDM and the GTK greeter."
+
+    # Leave pkg interactive so it can show and confirm dependency changes.
+    pkg install $PACKAGES ||
+        die "Package installation failed."
+
+    info "Package installation completed."
+}
+
+# ------------------------------------------------------------
+# Verification
+# ------------------------------------------------------------
+
+verify_installation()
+{
+    echo
+    echo "=================================================="
+    echo " INSTALLATION VERIFICATION"
+    echo "=================================================="
+
+    for package in mate xorg lightdm lightdm-gtk-greeter; do
+        if pkg info -e "$package" >/dev/null 2>&1; then
+            info "Verified package: $package"
+        else
+            warn "Package not found after installation: $package"
+        fi
+    done
+
+    echo
+    echo "--- MATE session files ---"
+
+    if [ -d /usr/local/share/xsessions ]; then
+        find /usr/local/share/xsessions -maxdepth 1 -type f -print
+    else
+        warn "The X session directory was not found."
+    fi
+
+    echo
+    echo "--- LightDM service ---"
+
+    if [ -x /usr/local/etc/rc.d/lightdm ]; then
+        info "LightDM service script is present."
+    else
+        warn "LightDM service script was not found."
+    fi
+
+    echo
+    echo "--- Current service settings ---"
+
+    sysrc dbus_enable lightdm_enable
+}
+
+# ------------------------------------------------------------
+# Main
+# ------------------------------------------------------------
+
+main()
+{
+    echo
+    echo "=================================================="
+    echo "       FreeBSD MATE + LightDM Installer"
+    echo "=================================================="
+    echo
+
+    preflight
+    inspect_system
+
+    echo
+    echo "The installer will:"
+    echo "  - Back up existing MIL-related system configuration."
+    echo "  - Preserve the original pre_MIL_backup baseline."
+    echo "  - Install MATE, Xorg and LightDM."
+    echo "  - Enable D-Bus and LightDM."
+    echo "  - Ensure /proc is configured for MATE."
+    echo "  - Optionally add selected users to the video group."
+    echo
+    echo "The installer will NOT:"
+    echo "  - Remove existing desktop environments."
+    echo "  - Guess or replace GPU driver configuration."
+    echo "  - Replace existing audio configuration."
+    echo "  - Delete or overwrite personal user configuration."
+    echo
+
+    confirm "Continue with the installation?" ||
+        die "Installation cancelled."
+
+    # Backups must succeed before any system changes.
+    create_backups
+
+    install_packages
+    configure_procfs
+    configure_services
+    configure_users
+    verify_installation
+
+    echo
+    echo "=================================================="
+    echo " INSTALLATION FINISHED"
+    echo "=================================================="
+    echo
+    echo "MATE and LightDM installation steps are complete."
+    echo
+    echo "Original backup:"
+    echo "  ${BASELINE_DIR}/config.tar"
+    echo
+    echo "This run's backup:"
+    echo "  ${RUN_DIR}/config.tar"
+    echo
+    echo "A reboot is recommended."
+    echo
+}
+
+main "$@"
