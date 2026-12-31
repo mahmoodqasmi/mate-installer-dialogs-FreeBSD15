@@ -9,11 +9,11 @@ Additional options may be added in the future.
 configuring and using FreeBSD.**
 
 
-### Testing after installation (Live CD)
+### Testing after installation (Live CD/DVD)
 
 1. Install FreeBSD. You may choose pkgbase (select `[X] base`) or distribution
    extraction.
-2. On the final screen, select “LIVE CD”.
+2. On the final screen, select “LIVE CD/DVD”.
 3. Run the following commands:
 ```
 # fetch https://github.com/mahmoodqasmi/mate-installer-dialogs-FreeBSD15/raw/refs/heads/main/desktop
@@ -23,7 +23,7 @@ configuring and using FreeBSD.**
 
 ### Testing on an installed system
 
-Just run the following commands as outlined above...
+Just run the same commands as outlined above for Lice CD/DVD testing...
 
 ### Testing warning
 
